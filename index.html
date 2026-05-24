@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ラグビー部 トレーニング記録アプリ</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #f0f4f8;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #1a365d;
+            border-bottom: 2px solid #2b6cb0;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #2d3748;
+            margin-top: 30px;
+        }
+        .form-section, .view-section {
+            background: #f7fafc;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #e2e8f0;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #4a5568;
+        }
+        input[type="text"], input[type="number"], input[type="date"], select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            background-color: #3182ce;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #2b6cb0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        th, td {
+            border: 1px solid #e2e8f0;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #1a365d;
+            color: white;
+            white-space: nowrap;
+        }
+        tr:nth-child(even) {
+            background-color: #f7fafc;
+        }
+        @media (max-width: 600px) {
+            table { display: block; overflow-x: auto; white-space: nowrap; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏉 ラグビー部 トレーニング記録</h1>
+
+    <div class="form-section">
+        <h2>✏️ 新しい記録を入力</h2>
+        <form id="recordForm">
+            <div class="form-group">
+                <label for="playerName">選手名</label>
+                <input type="text" id="playerName" placeholder="例: 山田 太郎" required>
+            </div>
+            <div class="form-group">
+                <label for="recordDate">測定日</label>
+                <input type="date" id="recordDate" required>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid #cbd5e0; margin: 20px 0;">
+            <h3 style="color: #2b6cb0;">走力</h3>
+            <div class="form-group">
+                <label for="aerobic">有酸素 800m (正門〜正門) [タイム]</label>
+                <input type="text" id="aerobic" placeholder="例: 2分45秒" required>
+            </div>
+            <div class="form-group">
+                <label for="anaerobic">無酸素 25m×5往復×3セット [タイム・備考]</label>
+                <input type="text" id="anaerobic" placeholder="例: 1セット目1:10, 2セット目1:15..." required>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid #cbd5e0; margin: 20px 0;">
+            <h3 style="color: #2b6cb0;">パワー (フィジカル)</h3>
+            <div class="form-group">
+                <label for="weight">体重 (kg)</label>
+                <input type="number" id="weight" step="0.1" placeholder="例: 85.5" required>
+            </div>
+            <div class="form-group">
+                <label for="benchPress">ベンチプレス 60kg (連続回数)</label>
+                <input type="number" id="benchPress" placeholder="例: 15" required>
+            </div>
+            <div class="form-group">
+                <label for="squatMax">スクワット MAX (kg)</label>
+                <input type="number" id="squatMax" placeholder="例: 140" required>
+            </div>
+
+            <button type="submit">記録を保存する</button>
+        </form>
+    </div>
+
+    <div class="view-section">
+        <h2>📈 選手の成長を確認</h2>
+        <div class="form-group">
+            <label for="playerSelect">選手を選択して履歴を表示</label>
+            <select id="playerSelect">
+                <option value="">-- 選択してください --</option>
+            </select>
+        </div>
+        <div id="tableContainer">
+            </div>
+    </div>
+</div>
+
+<script>
+    // 今日の日付をデフォルトセット
+    document.getElementById('recordDate').valueAsDate = new Date();
+
+    // データの保存先キー
+    const STORAGE_KEY = 'rugbyTrainingData';
+
+    // データの読み込み
+    function loadData() {
+        const data = localStorage.getItem(STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+    }
+
+    // データの保存
+    function saveData(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    // プルダウンメニューの更新
+    function updatePlayerSelect() {
+        const data = loadData();
+        const select = document.getElementById('playerSelect');
+        const currentPlayer = select.value;
+        
+        // 選手名の重複を排除してリスト化
+        const players = [...new Set(data.map(item => item.name))];
+        
+        select.innerHTML = '<option value="">-- 選択してください --</option>';
+        players.forEach(player => {
+            const option = document.createElement('option');
+            option.value = player;
+            option.textContent = player;
+            if(player === currentPlayer) option.selected = true;
+            select.appendChild(option);
+        });
+    }
+
+    // フォーム送信時の処理
+    document.getElementById('recordForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const newRecord = {
+            id: Date.now(),
+            name: document.getElementById('playerName').value.trim(),
+            date: document.getElementById('recordDate').value,
+            aerobic: document.getElementById('aerobic').value,
+            anaerobic: document.getElementById('anaerobic').value,
+            weight: document.getElementById('weight').value,
+            benchPress: document.getElementById('benchPress').value,
+            squatMax: document.getElementById('squatMax').value
+        };
+
+        const data = loadData();
+        data.push(newRecord);
+        // 日付順にソート
+        data.sort((a, b) => new Date(a.date) - new Date(b.date));
+        
+        saveData(data);
+        alert('記録を保存しました！');
+        
+        // フォームの一部をリセット（名前と日付以外）
+        document.getElementById('aerobic').value = '';
+        document.getElementById('anaerobic').value = '';
+        document.getElementById('weight').value = '';
+        document.getElementById('benchPress').value = '';
+        document.getElementById('squatMax').value = '';
+
+        updatePlayerSelect();
+        if(document.getElementById('playerSelect').value === newRecord.name) {
+            renderTable(newRecord.name);
+        }
+    });
+
+    // 履歴テーブルの表示
+    function renderTable(playerName) {
+        const data = loadData();
+        const container = document.getElementById('tableContainer');
+        
+        if (!playerName) {
+            container.innerHTML = '';
+            return;
+        }
+
+        const playerData = data.filter(item => item.name === playerName);
+        
+        if (playerData.length === 0) {
+            container.innerHTML = '<p>データがありません。</p>';
+            return;
+        }
+
+        let html = `
+            <table>
+                <thead>
+                    <tr>
+                        <th>測定日</th>
+                        <th>800m走</th>
+                        <th>25m×5往復×3</th>
+                        <th>体重(kg)</th>
+                        <th>ベンチ60kg(回)</th>
+                        <th>スクワットMAX(kg)</th>
+                        <th>削除</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        playerData.forEach(record => {
+            html += `
+                <tr>
+                    <td>${record.date}</td>
+                    <td>${record.aerobic}</td>
+                    <td>${record.anaerobic}</td>
+                    <td>${record.weight}</td>
+                    <td>${record.benchPress}</td>
+                    <td>${record.squatMax}</td>
+                    <td><button onclick="deleteRecord(${record.id}, '${playerName}')" style="background-color: #e53e3e; padding: 5px 10px; font-size: 12px;">削除</button></td>
+                </tr>
+            `;
+        });
+
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+    }
+
+    // 記録の削除
+    window.deleteRecord = function(id, playerName) {
+        if(confirm('本当にこの記録を削除しますか？')) {
+            let data = loadData();
+            data = data.filter(record => record.id !== id);
+            saveData(data);
+            updatePlayerSelect();
+            renderTable(playerName);
+        }
+    }
+
+    // セレクトボックス変更時の処理
+    document.getElementById('playerSelect').addEventListener('change', function(e) {
+        renderTable(e.target.value);
+    });
+
+    // 初期化
+    updatePlayerSelect();
+</script>
+
+</body>
+</html>
